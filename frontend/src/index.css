@@ -1,0 +1,44 @@
+:root {
+  --primary:   #3B82F6;
+  --secondary: #8B5CF6;
+  --success:   #16A34A;
+  --warning:   #D97706;
+  --danger:    #DC2626;
+  --surface:   #FFFFFF;
+  --text:      #111827;
+  --text-muted:#6B7280;
+  --border:    #E5E7EB;
+  --bg:        #F9FAFB;
+
+  --font-body:    'Roboto', sans-serif;
+  --font-display: 'Poppins', sans-serif;
+  --font-mono:    'Inconsolata', monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+
+  --sp-sm: 8px;
+  --sp-md: 16px;
+  --sp-lg: 24px;
+  --sp-xl: 32px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
