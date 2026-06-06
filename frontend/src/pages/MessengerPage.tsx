@@ -19,6 +19,8 @@ export default function MessengerPage() {
   const [users, setUsers] = useState<User[]>([])
   const [activeRoomId, setActiveRoomId] = useState<number | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
+  const [messagesLoading, setMessagesLoading] = useState(false)
+  const [wsConnected, setWsConnected] = useState(true)
 
   // typing indicators: userId -> {username, expiresAt}
   const [typingUsers, setTypingUsers] = useState<{ userId: number; username: string }[]>([])
@@ -47,16 +49,21 @@ export default function MessengerPage() {
   useEffect(() => {
     const id = setInterval(() => {
       api.get<User[]>('/users').then((res) => setUsers(res.data))
+      api.get<Room[]>('/rooms').then((res) => setRooms(res.data))
     }, 10000)
     return () => clearInterval(id)
   }, [])
 
   useEffect(() => {
     if (!activeRoomId) { setMessages([]); return }
-    setMemberReadIds(new Map())
-    api.get<Message[]>(`/rooms/${activeRoomId}/messages`).then((res) => {
-      setMessages(res.data)
-    })
+    setMessagesLoading(true)
+    Promise.all([
+      api.get<Message[]>(`/rooms/${activeRoomId}/messages`),
+      api.get<{ id: number; last_read_msg_id: number }[]>(`/rooms/${activeRoomId}/members`),
+    ]).then(([msgRes, memberRes]) => {
+      setMessages(msgRes.data)
+      setMemberReadIds(new Map(memberRes.data.map((m) => [m.id, m.last_read_msg_id])))
+    }).finally(() => setMessagesLoading(false))
   }, [activeRoomId])
 
   // clear typing users on room change
@@ -89,6 +96,7 @@ export default function MessengerPage() {
   }
 
   const { send: sendWsEvent } = useRoomSocket(activeRoomId, accessToken, {
+    onStatusChange: setWsConnected,
     onMessage: (msg) => {
       setMessages((prev) =>
         prev.some((m) => m.id === msg.id) ? prev : [...prev, { ...msg, reactions: msg.reactions ?? [] }]
@@ -134,10 +142,8 @@ export default function MessengerPage() {
     const { data } = await api.post<{ room_id: number; created: boolean }>('/rooms/dm', {
       target_user_id: userId,
     })
-    if (data.created) {
-      const roomsRes = await api.get<Room[]>('/rooms')
-      setRooms(roomsRes.data)
-    }
+    const roomsRes = await api.get<Room[]>('/rooms')
+    setRooms(roomsRes.data)
     setActiveRoomId(data.room_id)
   }
 
@@ -162,9 +168,14 @@ export default function MessengerPage() {
   }
 
   async function handleLeaveRoom(roomId: number) {
+    if (!window.confirm('Leave this group? You cannot undo this.')) return
     await api.delete(`/rooms/${roomId}/leave`)
     setRooms((prev) => prev.filter((r) => r.id !== roomId))
     if (activeRoomId === roomId) setActiveRoomId(null)
+  }
+
+  function handleAvatarChange(avatarUrl: string) {
+    setMe((prev) => prev ? { ...prev, avatar_url: avatarUrl } : prev)
   }
 
   async function handleLogout() {
@@ -180,21 +191,32 @@ export default function MessengerPage() {
         users={users}
         me={me}
         activeRoomId={activeRoomId}
-        onSelectRoom={setActiveRoomId}
+        onSelectRoom={(id) => {
+          setActiveRoomId(id)
+          setRooms((prev) => prev.map((r) => r.id === id ? { ...r, unread_count: 0 } : r))
+        }}
         onStartDM={handleStartDM}
         onCreateGroup={() => setShowGroupModal(true)}
         onLogout={handleLogout}
+        onAvatarChange={handleAvatarChange}
       />
       <ChatWindow
         room={activeRoom}
         messages={messages}
         me={me}
+        users={users}
         typingUsernames={typingUsers.map((u) => u.username)}
         memberReadIds={memberReadIds}
         onSend={handleSendMessage}
         onWsSend={sendWsEvent}
+        messagesLoading={messagesLoading}
+        wsConnected={wsConnected}
         onReact={handleReact}
         onLeave={handleLeaveRoom}
+        onStartDM={me ? () => {
+          const first = users.find((u) => u.id !== me.id)
+          if (first) handleStartDM(first.id)
+        } : undefined}
       />
       {showGroupModal && me && (
         <GroupRoomModal

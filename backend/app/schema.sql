@@ -3,7 +3,8 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  last_seen INTEGER NOT NULL DEFAULT 0
+  last_seen INTEGER NOT NULL DEFAULT 0,
+  avatar_file_id INTEGER REFERENCES files(id)
 );
 
 CREATE TABLE IF NOT EXISTS refresh_tokens (

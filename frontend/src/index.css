@@ -1,16 +1,23 @@
 :root {
-  --primary:   #3B82F6;
-  --secondary: #8B5CF6;
-  --success:   #16A34A;
-  --warning:   #D97706;
-  --danger:    #DC2626;
-  --surface:   #FFFFFF;
-  --text:      #111827;
-  --text-muted:#6B7280;
-  --border:    #E5E7EB;
-  --bg:        #F9FAFB;
+  /* brand */
+  --primary:        oklch(60% 0.18 250);
+  --primary-tint:   oklch(97% 0.015 250);
+  --primary-subtle: oklch(93% 0.03 250);
+  --secondary:      oklch(58% 0.2 295);
 
-  --font-body:    'Roboto', sans-serif;
+  /* semantic */
+  --success: oklch(45% 0.15 145);
+  --warning: oklch(62% 0.17 65);
+  --danger:  oklch(48% 0.2 25);
+
+  /* surfaces — neutrals tinted toward primary hue */
+  --surface:    oklch(100% 0 0);
+  --bg:         oklch(98.5% 0.008 250);
+  --border:     oklch(91% 0.012 250);
+  --text:       oklch(15% 0.01 250);
+  --text-muted: oklch(52% 0.012 250);
+
+  --font-body:    'DM Sans', sans-serif;
   --font-display: 'Poppins', sans-serif;
   --font-mono:    'Inconsolata', monospace;
 

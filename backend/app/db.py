@@ -21,8 +21,16 @@ def init_db() -> None:
     with conn:
         conn.executescript(SCHEMA_PATH.read_text())
         _seed_ollama_user(conn)
+        _migrate(conn)
     conn.close()
     print(f"DB initialized at {DB_PATH}")
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    try:
+        conn.execute("ALTER TABLE users ADD COLUMN avatar_file_id INTEGER REFERENCES files(id)")
+    except Exception:
+        pass
 
 
 def _seed_ollama_user(conn: sqlite3.Connection) -> None:

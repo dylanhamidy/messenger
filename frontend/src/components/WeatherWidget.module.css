@@ -6,7 +6,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-body);
   color: var(--text);
   white-space: nowrap;
   flex-shrink: 0;
@@ -56,5 +56,5 @@
 
 .rain {
   font-size: 10px;
-  color: #2563eb;
+  color: var(--primary);
 }

@@ -9,10 +9,52 @@
 .empty {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--sp-sm);
   color: var(--text-muted);
-  font-size: 0.9rem;
+}
+
+.emptyIcon {
+  color: var(--border);
+  margin-bottom: 4px;
+}
+
+.emptyHeading {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.emptyHint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.emptyAction {
+  margin-top: var(--sp-sm);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #fff;
+  background: var(--primary);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 8px 20px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.emptyAction:hover { opacity: 0.9; }
+
+.uploadError {
+  padding: 6px var(--sp-md);
+  font-size: 0.8rem;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
 }
 
 .header {
@@ -104,8 +146,38 @@
 .searchInput:focus { border-color: var(--primary); }
 
 .searchLoading {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.dot1, .dot2, .dot3 {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  animation: dotPulse 1.2s ease-in-out infinite;
+}
+
+.dot2 { animation-delay: 0.2s; }
+.dot3 { animation-delay: 0.4s; }
+
+@keyframes dotPulse {
+  0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+  40%           { opacity: 1;   transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot1, .dot2, .dot3 { animation: none; opacity: 0.6; }
+}
+
+.reconnectPill {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 25%, transparent);
+  color: oklch(45% 0.15 65);
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 5px var(--sp-md);
 }
 
 .searchEmpty {
@@ -127,13 +199,31 @@
 /* group = all messages from same sender within same minute */
 .group {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   max-width: 72%;
 }
 
-.groupMine  { align-self: flex-end;  align-items: flex-end; }
-.groupTheirs { align-self: flex-start; align-items: flex-start; }
+.groupMine {
+  flex-direction: column;
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.groupTheirs {
+  flex-direction: row;
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.groupMine .groupBody  { align-items: flex-end; }
+.groupTheirs .groupBody { align-items: flex-start; }
 
 .bubble {
   width: fit-content;
@@ -149,31 +239,26 @@
 
 .bubbleContent {
   position: relative;
-}
-
-.metaRow {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 0 4px;
-  margin-bottom: 2px;
-}
-
-.groupMine .metaRow {
-  flex-direction: row-reverse;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .senderName {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
   color: var(--text-muted);
+  padding: 0 4px;
+  margin-bottom: 1px;
 }
 
 .timestamp {
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
-  opacity: 0.7;
+  padding: 0 4px;
+  margin-top: 2px;
 }
 
 .text {
@@ -197,14 +282,68 @@
   border-bottom-left-radius: var(--radius-sm);
 }
 
-/* chained bubble radius — mine (tail right), theirs (tail left) */
-.bubble.mine.first .text  { border-bottom-right-radius: 3px; }
-.bubble.mine.mid   .text  { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
-.bubble.mine.last  .text  { border-top-right-radius: 3px; border-bottom-right-radius: var(--radius-md); }
+/* unified bubble for file+caption messages */
+.bubbleInner {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
 
-.bubble.theirs.first .text { border-bottom-left-radius: 3px; }
-.bubble.theirs.mid   .text { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
-.bubble.theirs.last  .text { border-top-left-radius: 3px; border-bottom-left-radius: var(--radius-md); }
+.bubbleInnerMine {
+  background: var(--primary);
+  border-bottom-right-radius: var(--radius-sm);
+}
+
+.bubbleInnerTheirs {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: var(--radius-sm);
+}
+
+/* caption sits at the bottom of the bubble */
+.caption {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  word-break: break-word;
+  padding: 4px 12px 8px;
+}
+
+.bubbleInnerMine .caption   { color: #fff; }
+.bubbleInnerTheirs .caption { color: var(--text); }
+
+/* image fills bubble width */
+.attachImgInner {
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  display: block;
+}
+
+/* file row inside bubble — darker inner swatch */
+.fileInner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.fileInner:hover { opacity: 0.85; }
+
+/* oklch colorize: mine = darker step on same hue, theirs = very light tint */
+.fileInnerMine   { background: oklch(50% 0.20 250); color: #fff; }
+.fileInnerTheirs { background: oklch(96% 0.015 250); color: var(--text); }
+
+/* chained bubble radius — mine (tail right), theirs (tail left) */
+.bubble.mine.first .text, .bubble.mine.first .bubbleInner  { border-bottom-right-radius: 3px; }
+.bubble.mine.mid   .text, .bubble.mine.mid   .bubbleInner  { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+.bubble.mine.last  .text, .bubble.mine.last  .bubbleInner  { border-top-right-radius: 3px; border-bottom-right-radius: var(--radius-md); }
+
+.bubble.theirs.first .text, .bubble.theirs.first .bubbleInner { border-bottom-left-radius: 3px; }
+.bubble.theirs.mid   .text, .bubble.theirs.mid   .bubbleInner { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
+.bubble.theirs.last  .text, .bubble.theirs.last  .bubbleInner { border-top-left-radius: 3px; border-bottom-left-radius: var(--radius-md); }
 
 /* emoji picker shown on hover */
 .emojiPicker {
@@ -247,22 +386,23 @@
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 1px 7px;
-  font-size: 0.78rem;
+  padding: 1px 6px;
+  font-size: 0.7rem;
   cursor: pointer;
   transition: background 0.1s;
+  line-height: 1.6;
 }
 
 .reactionChip:hover { background: #E5E7EB; }
 
 .reactionChipMine {
-  background: #EFF6FF;
+  background: var(--primary-tint);
   border-color: var(--primary);
 }
 
 .readIndicator {
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: var(--primary);
   padding: 0 4px;
 }
@@ -296,6 +436,8 @@
   outline: none;
   resize: none;
   transition: border-color 0.15s;
+  max-height: 120px;
+  overflow-y: auto;
 }
 
 .input:focus {
@@ -303,17 +445,15 @@
 }
 
 .sendBtn {
-  font-family: var(--font-body);
-  font-size: 0.9rem;
-  font-weight: 500;
   color: #fff;
   background: var(--primary);
   border: none;
   border-radius: var(--radius-sm);
-  padding: 10px var(--sp-md);
+  padding: 10px 14px;
   cursor: pointer;
-  white-space: nowrap;
+  line-height: 0;
   transition: opacity 0.15s;
+  flex-shrink: 0;
 }
 
 .sendBtn:hover   { opacity: 0.9; }
@@ -396,4 +536,36 @@
 .fileCardDownload {
   flex-shrink: 0;
   opacity: 0.6;
+}
+
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-md);
+  padding: var(--sp-lg) var(--sp-md);
+  flex: 1;
+}
+
+.skeletonRow {
+  display: flex;
+}
+
+.skeletonMine  { justify-content: flex-end; }
+.skeletonTheirs { justify-content: flex-start; }
+
+.skeletonBubble {
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--border);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.4; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonBubble { animation: none; opacity: 0.5; }
 }

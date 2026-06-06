@@ -24,6 +24,7 @@ interface Callbacks {
   onTyping?: (event: TypingEvent) => void
   onReadUpdate?: (event: ReadUpdateEvent) => void
   onReaction?: (event: ReactionEvent) => void
+  onStatusChange?: (connected: boolean) => void
 }
 
 export function useRoomSocket(
@@ -44,6 +45,9 @@ export function useRoomSocket(
       `${protocol}//${window.location.host}/ws/rooms/${roomId}?token=${token}`
     )
     wsRef.current = ws
+
+    ws.onopen = () => cbRef.current.onStatusChange?.(true)
+    ws.onclose = () => cbRef.current.onStatusChange?.(false)
 
     ws.onmessage = (e) => {
       try {

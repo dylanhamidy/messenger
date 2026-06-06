@@ -24,23 +24,18 @@
   color: var(--text);
 }
 
-.logoutBtn {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
+.addBtn {
   background: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 4px 8px;
+  border: none;
   cursor: pointer;
+  color: var(--text-muted);
+  padding: 4px;
+  line-height: 0;
+  border-radius: var(--radius-sm);
+  transition: color 0.15s;
 }
 
-.logoutBtn:hover {
-  color: var(--danger);
-  border-color: var(--danger);
-}
+.addBtn:hover { color: var(--primary); }
 
 .scroll {
   flex: 1;
@@ -52,34 +47,15 @@
   margin-bottom: var(--sp-sm);
 }
 
-.sectionRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--sp-sm) var(--sp-md) 4px;
-}
-
 .sectionLabel {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-muted);
   margin: 0;
-  padding: 0;
+  padding: var(--sp-sm) var(--sp-md) 4px;
 }
-
-.addBtn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-muted);
-  padding: 2px;
-  line-height: 0;
-  border-radius: var(--radius-sm);
-}
-
-.addBtn:hover { color: var(--primary); }
 
 .roomItem {
   display: flex;
@@ -87,67 +63,159 @@
   gap: 8px;
   padding: 8px var(--sp-md);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text);
   background: none;
   border: none;
   width: 100%;
   text-align: left;
   border-radius: 0;
+  transition: background 0.1s;
 }
 
-.roomItem:hover {
-  background: var(--bg);
-}
+.roomItem:hover { background: var(--bg); }
 
 .roomItem.active {
-  background: #EFF6FF;
+  background: var(--primary-tint);
   color: var(--primary);
   font-weight: 500;
 }
 
 .roomIcon {
-  font-size: 0.8rem;
   color: var(--text-muted);
   flex-shrink: 0;
+  line-height: 0;
 }
 
+.roomItem.active .roomIcon { color: var(--primary); }
+
 .roomName {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.badge {
+  flex-shrink: 0;
+  background: var(--primary);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 1px 6px;
+  min-width: 18px;
+  text-align: center;
+}
+
+.roomItem.active .badge {
+  background: var(--primary);
+  opacity: 0.5;
+}
+
+/* user list item */
 .userItem {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px var(--sp-md);
+  gap: 10px;
+  padding: 6px var(--sp-md);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text);
   background: none;
   border: none;
   width: 100%;
   text-align: left;
+  transition: background 0.1s;
 }
 
-.userItem:hover {
-  background: var(--bg);
-}
+.userItem:hover { background: var(--bg); }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.userAvatarWrap {
+  position: relative;
   flex-shrink: 0;
 }
 
-.dot.online  { background: var(--success); }
-.dot.offline { background: var(--border); }
+.statusDot {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+}
+
+.statusDot.online  { background: var(--success); }
+.statusDot.offline { background: var(--border); }
 
 .userName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.emptyNote {
+  padding: 8px var(--sp-md);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* footer */
+.footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+}
+
+.footerWeather {
+  padding: 8px var(--sp-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.meBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--sp-md);
+}
+
+.meText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.meName {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meStatus {
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--success);
+}
+
+.logoutIconBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  padding: 4px;
+  line-height: 0;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+
+.logoutIconBtn:hover { color: var(--danger); }

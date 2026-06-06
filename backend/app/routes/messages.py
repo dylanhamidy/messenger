@@ -239,7 +239,9 @@ def list_rooms(current_user=Depends(get_current_user)):
             """
             SELECT r.id, r.type, r.name, r.created_at,
                    m.last_read_msg_id,
-                   u.username AS dm_username
+                   u.username AS dm_username,
+                   (SELECT COUNT(*) FROM messages msg
+                    WHERE msg.room_id = r.id AND msg.id > m.last_read_msg_id) AS unread_count
             FROM rooms r
             JOIN room_members m ON m.room_id = r.id AND m.user_id = ?
             LEFT JOIN room_members om ON om.room_id = r.id AND om.user_id != ? AND r.type = 'dm'
@@ -258,6 +260,7 @@ def list_rooms(current_user=Depends(get_current_user)):
             "name": row["dm_username"] if row["type"] == "dm" else row["name"],
             "created_at": row["created_at"],
             "last_read_msg_id": row["last_read_msg_id"],
+            "unread_count": row["unread_count"] or 0,
         }
         for row in rows
     ]
@@ -271,7 +274,7 @@ def get_room_members(room_id: int, current_user=Depends(get_current_user)):
         _assert_member(db, room_id, me)
         rows = db.execute(
             """
-            SELECT u.id, u.username, u.last_seen
+            SELECT u.id, u.username, u.last_seen, rm.last_read_msg_id
             FROM room_members rm
             JOIN users u ON u.id = rm.user_id
             WHERE rm.room_id = ?
@@ -288,6 +291,7 @@ def get_room_members(room_id: int, current_user=Depends(get_current_user)):
             "id": row["id"],
             "username": row["username"],
             "online": row["id"] == 1 or (now - row["last_seen"]) < 30,
+            "last_read_msg_id": row["last_read_msg_id"] or 0,
         }
         for row in rows
     ]

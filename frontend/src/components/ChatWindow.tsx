@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, File, FileText, Film, LogOut, Music, Paperclip, Search, X } from 'lucide-react'
-import type { Message, Room, Me } from '../types'
+import { Download, File, FileText, Film, LogOut, MessageSquare, Music, Paperclip, Search, SendHorizontal, X } from 'lucide-react'
+import type { Message, Room, Me, User } from '../types'
 import api from '../api/client'
-import WeatherWidget from './WeatherWidget'
+import Avatar from './Avatar'
 import GroupMembersModal from './GroupMembersModal'
 import s from './ChatWindow.module.css'
 
@@ -81,16 +81,20 @@ interface Props {
   room: Room | null
   messages: Message[]
   me: Me | null
+  users?: User[]
   typingUsernames: string[]
   memberReadIds: Map<number, number>
   onSend: (content: string, fileId?: number) => void
   onWsSend: (data: object) => void
+  messagesLoading?: boolean
+  wsConnected?: boolean
   onReact: (messageId: number, emoji: string) => void
   onLeave?: (roomId: number) => void
+  onStartDM?: () => void
 }
 
 export default function ChatWindow({
-  room, messages, me, typingUsernames, memberReadIds, onSend, onWsSend, onReact, onLeave
+  room, messages, me, users, typingUsernames, memberReadIds, messagesLoading, wsConnected = true, onSend, onWsSend, onReact, onLeave, onStartDM
 }: Props) {
   const [draft, setDraft] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -101,6 +105,8 @@ export default function ChatWindow({
   const [searchLoading, setSearchLoading] = useState(false)
   const [memberCount, setMemberCount] = useState<number | null>(null)
   const [showMembers, setShowMembers] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const uploadErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -141,6 +147,9 @@ export default function ChatWindow({
 
   function handleDraftChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setDraft(e.target.value)
+    const el = e.target
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
     if (!isTyping.current) {
       isTyping.current = true
       onWsSend({ type: 'typing:start' })
@@ -162,6 +171,8 @@ export default function ChatWindow({
     }
     onSend(content)
     setDraft('')
+    const ta = document.querySelector<HTMLTextAreaElement>(`.${s.input}`)
+    if (ta) ta.style.height = 'auto'
   }
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -176,7 +187,9 @@ export default function ChatWindow({
       onSend(draft.trim(), data.id)
       setDraft('')
     } catch {
-      alert('Upload failed')
+      if (uploadErrorTimer.current) clearTimeout(uploadErrorTimer.current)
+      setUploadError('Upload failed. Try again.')
+      uploadErrorTimer.current = setTimeout(() => setUploadError(''), 4000)
     } finally {
       setUploading(false)
     }
@@ -209,6 +222,10 @@ export default function ChatWindow({
     setSearchResults(null)
   }
 
+  function userAvatarUrl(senderId: number) {
+    return users?.find((u) => u.id === senderId)?.avatar_url ?? null
+  }
+
   // compute last-read message id from other members (for DM only)
   const otherReadMsgId = (() => {
     if (!room || room.type !== 'dm' || !me) return 0
@@ -222,7 +239,14 @@ export default function ChatWindow({
   if (!room) {
     return (
       <div className={s.window}>
-        <div className={s.empty}>Select a room or start a DM</div>
+        <div className={s.empty}>
+          <MessageSquare size={40} className={s.emptyIcon} />
+          <span className={s.emptyHeading}>No conversation open</span>
+          <span className={s.emptyHint}>Pick a room from the sidebar or start a new one.</span>
+          {onStartDM && (
+            <button className={s.emptyAction} onClick={onStartDM}>Start a DM</button>
+          )}
+        </div>
       </div>
     )
   }
@@ -255,7 +279,6 @@ export default function ChatWindow({
               <LogOut size={15} />
             </button>
           )}
-          <WeatherWidget />
         </div>
       </div>
 
@@ -269,101 +292,134 @@ export default function ChatWindow({
             onChange={handleSearchChange}
             autoFocus
           />
-          {searchLoading && <span className={s.searchLoading}>…</span>}
+          {searchLoading && (
+            <span className={s.searchLoading} aria-label="Searching">
+              <span className={s.dot1} /><span className={s.dot2} /><span className={s.dot3} />
+            </span>
+          )}
           <button className={s.iconBtn} onClick={closeSearch}><X size={14} /></button>
         </div>
       )}
 
       <div className={s.messages} ref={messagesRef}>
-        {searchResults !== null && searchResults.length === 0 && (
+        {messagesLoading && (
+          <div className={s.skeletonList}>
+            {[70, 45, 85, 55, 65].map((w, i) => (
+              <div key={i} className={`${s.skeletonRow} ${i % 2 === 0 ? s.skeletonMine : s.skeletonTheirs}`}>
+                <div className={s.skeletonBubble} style={{ width: `${w}%` }} />
+              </div>
+            ))}
+          </div>
+        )}
+        {!messagesLoading && searchResults !== null && searchResults.length === 0 && (
           <div className={s.searchEmpty}>No results for "{searchQuery}"</div>
         )}
-        {buildGroups(displayMessages).map((group) => {
+        {!messagesLoading && buildGroups(displayMessages).map((group) => {
           const mine = group.senderId === me?.id
           const total = group.messages.length
           return (
             <div key={group.key} className={`${s.group} ${mine ? s.groupMine : s.groupTheirs}`}>
-              {/* one meta row per group */}
-              <div className={s.metaRow}>
+              {!mine && (
+                <Avatar
+                  name={group.senderName}
+                  avatarUrl={userAvatarUrl(group.senderId)}
+                  size={28}
+                />
+              )}
+              <div className={s.groupBody}>
                 {!mine && <span className={s.senderName}>{group.senderName}</span>}
-                <span className={s.timestamp}>{formatTs(group.messages[0].created_at)}</span>
-              </div>
 
-              {group.messages.map((msg, i) => {
-                const pos = total === 1 ? 'solo' : i === 0 ? 'first' : i === total - 1 ? 'last' : 'mid'
-                const isImage = isBrowserImage(msg.file_mime)
-                const reactionGroups = groupReactions(msg.reactions ?? [])
-                const isLastMineRead = mine && otherReadMsgId >= msg.id && room.type === 'dm'
+                {group.messages.map((msg, i) => {
+                  const pos = total === 1 ? 'solo' : i === 0 ? 'first' : i === total - 1 ? 'last' : 'mid'
+                  const isImage = isBrowserImage(msg.file_mime)
+                  const reactionGroups = groupReactions(msg.reactions ?? [])
+                  const isLastMineRead =
+                    mine &&
+                    room.type === 'dm' &&
+                    msg.id <= otherReadMsgId &&
+                    (i === total - 1 || group.messages[i + 1].id > otherReadMsgId)
 
-                return (
-                  <div
-                    key={msg.id}
-                    className={`${s.bubble} ${mine ? s.mine : s.theirs} ${s[pos]}`}
-                    onMouseEnter={() => setHoveredMsgId(msg.id)}
-                    onMouseLeave={() => setHoveredMsgId(null)}
-                  >
-                    <div className={s.bubbleContent}>
-                      {hoveredMsgId === msg.id && (
-                        <div className={`${s.emojiPicker} ${mine ? s.emojiPickerLeft : s.emojiPickerRight}`}>
-                          {PRESET_EMOJIS.map((emoji) => (
-                            <button key={emoji} className={s.emojiBtn} onClick={() => onReact(msg.id, emoji)}>
-                              {emoji}
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`${s.bubble} ${mine ? s.mine : s.theirs} ${s[pos]}`}
+                      onMouseEnter={() => setHoveredMsgId(msg.id)}
+                      onMouseLeave={() => setHoveredMsgId(null)}
+                    >
+                      <div className={s.bubbleContent}>
+                        {hoveredMsgId === msg.id && (
+                          <div className={`${s.emojiPicker} ${mine ? s.emojiPickerLeft : s.emojiPickerRight}`}>
+                            {PRESET_EMOJIS.map((emoji) => (
+                              <button key={emoji} className={s.emojiBtn} onClick={() => onReact(msg.id, emoji)}>
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {msg.file_id ? (
+                          <div className={`${s.bubbleInner} ${mine ? s.bubbleInnerMine : s.bubbleInnerTheirs}`}>
+                            {isImage ? (
+                              <a href={`/api/files/${msg.file_id}`} target="_blank" rel="noreferrer">
+                                <img className={s.attachImgInner} src={`/api/files/${msg.file_id}`} alt={msg.file_name ?? 'image'} />
+                              </a>
+                            ) : (
+                              <a
+                                className={`${s.fileInner} ${mine ? s.fileInnerMine : s.fileInnerTheirs}`}
+                                href={`/api/files/${msg.file_id}`}
+                                download={msg.file_name ?? true}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <span className={s.fileCardIcon}>{fileIcon(msg.file_mime)}</span>
+                                <span className={s.fileCardInfo}>
+                                  <span className={s.fileCardName}>{msg.file_name ?? 'File'}</span>
+                                  <span className={s.fileCardSize}>{formatBytes(msg.file_size)}</span>
+                                </span>
+                                <Download size={16} className={s.fileCardDownload} />
+                              </a>
+                            )}
+                            {msg.content && <span className={s.caption}>{msg.content}</span>}
+                          </div>
+                        ) : (
+                          msg.content && <div className={s.text}>{msg.content}</div>
+                        )}
+                      </div>
+
+                      {reactionGroups.size > 0 && (
+                        <div className={s.reactions}>
+                          {Array.from(reactionGroups.entries()).map(([emoji, userIds]) => (
+                            <button
+                              key={emoji}
+                              className={`${s.reactionChip} ${me && userIds.includes(me.id) ? s.reactionChipMine : ''}`}
+                              onClick={() => onReact(msg.id, emoji)}
+                            >
+                              {emoji} {userIds.length}
                             </button>
                           ))}
                         </div>
                       )}
 
-                      {msg.content && <div className={s.text}>{msg.content}</div>}
-
-                      {msg.file_id && isImage && (
-                        <a href={`/api/files/${msg.file_id}`} target="_blank" rel="noreferrer">
-                          <img className={s.attachImg} src={`/api/files/${msg.file_id}`} alt={msg.file_name ?? 'image'} />
-                        </a>
-                      )}
-
-                      {msg.file_id && !isImage && (
-                        <a
-                          className={`${s.fileCard} ${mine ? s.fileCardMine : s.fileCardTheirs}`}
-                          href={`/api/files/${msg.file_id}`}
-                          download={msg.file_name ?? true}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <span className={s.fileCardIcon}>{fileIcon(msg.file_mime)}</span>
-                          <span className={s.fileCardInfo}>
-                            <span className={s.fileCardName}>{msg.file_name ?? 'File'}</span>
-                            <span className={s.fileCardSize}>{formatBytes(msg.file_size)}</span>
-                          </span>
-                          <Download size={16} className={s.fileCardDownload} />
-                        </a>
+                      {isLastMineRead && (
+                        <span className={s.readIndicator}>✓✓ Read</span>
                       )}
                     </div>
-
-                    {reactionGroups.size > 0 && (
-                      <div className={s.reactions}>
-                        {Array.from(reactionGroups.entries()).map(([emoji, userIds]) => (
-                          <button
-                            key={emoji}
-                            className={`${s.reactionChip} ${me && userIds.includes(me.id) ? s.reactionChipMine : ''}`}
-                            onClick={() => onReact(msg.id, emoji)}
-                          >
-                            {emoji} {userIds.length}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {isLastMineRead && (
-                      <span className={s.readIndicator}>✓✓ Read</span>
-                    )}
-                  </div>
-                )
-              })}
+                  )
+                })}
+                <span className={s.timestamp}>
+                  {formatTs(group.messages[group.messages.length - 1].created_at)}
+                </span>
+              </div>
             </div>
           )
         })}
         <div ref={bottomRef} />
       </div>
+
+      {!wsConnected && (
+        <div className={s.reconnectPill}>Connection lost — reconnecting…</div>
+      )}
+      {uploadError && <div className={s.uploadError}>{uploadError}</div>}
 
       {typingUsernames.length > 0 && (
         <div className={s.typingBar}>
@@ -392,8 +448,8 @@ export default function ChatWindow({
           onChange={handleDraftChange}
           onKeyDown={handleKeyDown}
         />
-        <button className={s.sendBtn} onClick={submit} disabled={!draft.trim()}>
-          Send
+        <button className={s.sendBtn} onClick={submit} disabled={!draft.trim()} aria-label="Send message">
+          <SendHorizontal size={16} />
         </button>
       </div>
       {showMembers && room.type === 'group' && (

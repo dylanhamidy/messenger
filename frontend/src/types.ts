@@ -9,6 +9,7 @@ export interface Room {
   name: string | null
   created_at: number
   last_read_msg_id: number
+  unread_count: number
 }
 
 export interface Message {
@@ -29,9 +30,11 @@ export interface User {
   id: number
   username: string
   online: boolean
+  avatar_url?: string | null
 }
 
 export interface Me {
   id: number
   username: string
+  avatar_url?: string | null
 }
